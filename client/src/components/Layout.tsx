@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { authApi } from '../api/authApi';
 import { useAuth } from '../features/auth/AuthContext';
 
 export function Layout() {
@@ -9,6 +10,20 @@ export function Layout() {
   function handleLogout() {
     logout();
     navigate('/login');
+  }
+
+  async function handleChangePassword() {
+    const currentPw = window.prompt('Nhập mật khẩu hiện tại:');
+    if (!currentPw) return;
+    const newPw = window.prompt('Nhập mật khẩu mới (≥ 8 ký tự):');
+    if (!newPw) return;
+    try {
+      await authApi.changePassword(currentPw, newPw);
+      window.alert('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+      handleLogout();
+    } catch (e: any) {
+      window.alert(e.message ?? 'Đổi mật khẩu thất bại.');
+    }
   }
 
   return (
@@ -36,6 +51,9 @@ export function Layout() {
           <div style={{ opacity: 0.7, marginBottom: 10 }}>
             {user?.username} · {user?.role === 'Admin' ? 'Quản trị' : 'Nhân viên'}
           </div>
+          <button className="btn btn-sm" style={{ width: '100%', marginBottom: 6 }} onClick={handleChangePassword}>
+            Đổi mật khẩu
+          </button>
           <button className="btn btn-sm" style={{ width: '100%' }} onClick={handleLogout}>
             Đăng xuất
           </button>

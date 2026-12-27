@@ -6,6 +6,26 @@ import { billApi } from '../../api/billApi';
 import { formatTime, formatVnd } from '../../api/http';
 import { useAuth } from '../auth/AuthContext';
 
+const SESSION_STATUS_VI: Record<string, string> = {
+  Open: 'Đang mở',
+  Locked: 'Đang thu tiền',
+  Closed: 'Đã đóng',
+};
+
+const ORDER_STATE_VI: Record<string, string> = {
+  Preparing: 'Đang pha chế',
+  Ready: 'Sẵn sàng',
+  Completed: 'Hoàn tất',
+  Cancelled: 'Đã hủy',
+};
+
+const ICE_LEVEL_VI: Record<string, string> = {
+  None: 'Không đá',
+  Less: 'Ít đá',
+  Normal: 'Bình thường',
+  Extra: 'Nhiều đá',
+};
+
 export function SessionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -108,7 +128,7 @@ export function SessionDetailPage() {
         <div>
           <h1>Bàn {session.tableNumber} ({session.area})</h1>
           <div className="muted">
-            Mở lúc {formatTime(session.openedAt)} bởi {session.openedBy} · Trạng thái: <b>{session.status}</b>
+            Mở lúc {formatTime(session.openedAt)} bởi {session.openedBy} · Trạng thái: <b>{SESSION_STATUS_VI[session.status] ?? session.status}</b>
           </div>
         </div>
         <div className="row">
@@ -165,7 +185,7 @@ export function SessionDetailPage() {
                 {o.note && <span className="muted"> · Ghi chú: {o.note}</span>}
               </div>
               <div className="row">
-                <span className={`badge badge-${o.state.toLowerCase()}`}>{o.state}</span>
+                <span className={`badge badge-${o.state.toLowerCase()}`}>{ORDER_STATE_VI[o.state] ?? o.state}</span>
                 <strong>{formatVnd(o.total)}</strong>
               </div>
             </div>
@@ -184,7 +204,7 @@ export function SessionDetailPage() {
                 {o.items.map((item) => (
                   <tr key={item.id}>
                     <td>{item.productName}</td>
-                    <td>{item.sizeName} · Đường {item.sugarLevel}% · Đá {item.iceLevel}</td>
+                    <td>{item.sizeName} · Đường {item.sugarLevel}% · {ICE_LEVEL_VI[item.iceLevel] ?? item.iceLevel}</td>
                     <td>{item.toppings.map((t) => t.name).join(', ') || '—'}</td>
                     <td className="num">{item.quantity}</td>
                     <td className="num">{formatVnd(item.lineTotal)}</td>

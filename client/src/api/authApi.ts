@@ -16,6 +16,8 @@ export interface LoginResponse {
   accessToken: string;
   expiresAt: string;
   user: UserDto;
+  refreshToken?: string;
+  refreshTokenExpiresAt?: string;
 }
 
 export const authApi = {
@@ -23,6 +25,11 @@ export const authApi = {
     api<LoginResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
+    }),
+  logout: (refreshToken?: string | null) =>
+    api<void>('/api/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken: refreshToken ?? null }),
     }),
   me: () => api<UserDto>('/api/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) =>

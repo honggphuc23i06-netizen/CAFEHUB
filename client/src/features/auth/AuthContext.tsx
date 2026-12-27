@@ -33,10 +33,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function login(username: string, password: string) {
     const res = await authApi.login(username, password);
     setToken(res.accessToken);
+    if (res.refreshToken) localStorage.setItem('cafehub_refresh_token', res.refreshToken);
     setUser(res.user);
   }
 
   function logout() {
+    const rt = localStorage.getItem('cafehub_refresh_token');
+    if (getToken()) {
+      authApi.logout(rt).catch(() => { /* ignore network errors on logout */ });
+    }
+    localStorage.removeItem('cafehub_refresh_token');
     setToken(null);
     setUser(null);
   }
