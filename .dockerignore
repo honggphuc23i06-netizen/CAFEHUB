@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.git/
+**/node_modules/
+**/dist/
+TestResults/
+*.db
+*.db-shm
+*.db-wal
+*.user
+docs/
+MinhChung/
