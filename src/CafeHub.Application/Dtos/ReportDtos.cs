@@ -25,7 +25,14 @@ public record CancellationReportDto(
     double CancellationRate,
     IReadOnlyList<CancelReasonDto> Reasons);
 
-public record LowStockDto(Guid ProductId, string ProductName, int StockQuantity, int Threshold);
+public record LowStockDto(
+    Guid ProductId,
+    string ProductName,
+    decimal StockQuantity,
+    decimal Threshold,
+    string Unit = "món",
+    string? SuggestedAlternative = null,
+    string Status = "LowStock");
 
 public record SettingDto(string Key, string Value, string Description, DateTime? UpdatedAt);
 

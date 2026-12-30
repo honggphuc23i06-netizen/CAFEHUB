@@ -87,4 +87,35 @@ public class MenuController : ControllerBase
     [HttpPut("api/toppings/{id:guid}")]
     public Task<ToppingDto> UpdateTopping(Guid id, [FromBody] ToppingRequest req, CancellationToken ct) =>
         _menu.UpdateToppingAsync(id, req, ct);
+
+    // ── Kho nguyên liệu riêng (chỉ Admin thêm/sửa/nhập kho; Nhân viên chỉ báo hết/sắp hết) ──
+    [HttpGet("api/ingredients")]
+    public Task<IReadOnlyList<IngredientDto>> GetIngredients(CancellationToken ct) =>
+        _menu.GetIngredientsAsync(ct);
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/ingredients")]
+    public async Task<ActionResult<IngredientDto>> CreateIngredient([FromBody] CreateIngredientRequest req, CancellationToken ct)
+    {
+        var dto = await _menu.CreateIngredientAsync(req, ct);
+        return Created($"/api/ingredients/{dto.Id}", dto);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPut("api/ingredients/{id:guid}")]
+    public Task<IngredientDto> UpdateIngredient(Guid id, [FromBody] UpdateIngredientRequest req, CancellationToken ct) =>
+        _menu.UpdateIngredientAsync(id, req, ct);
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/ingredients/{id:guid}/stock-adjustments")]
+    public Task<IngredientDto> AdjustIngredientStock(Guid id, [FromBody] AdjustIngredientStockRequest req, CancellationToken ct) =>
+        _menu.AdjustIngredientStockAsync(id, req, ct);
+
+    [HttpPost("api/ingredients/{id:guid}/report-out")]
+    public Task<IngredientDto> ReportIngredientOut(Guid id, [FromBody] ReportIngredientRequest req, CancellationToken ct) =>
+        _menu.ReportIngredientOutOfStockAsync(id, req, ct);
+
+    [HttpPost("api/ingredients/{id:guid}/report-low")]
+    public Task<IngredientDto> ReportIngredientLow(Guid id, [FromBody] ReportIngredientRequest req, CancellationToken ct) =>
+        _menu.ReportIngredientLowStockAsync(id, req, ct);
 }

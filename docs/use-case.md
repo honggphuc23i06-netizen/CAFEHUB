@@ -22,9 +22,10 @@ flowchart LR
     NV --> UC4[Hủy đơn có lý do]
     NV --> UC5[Chuyển bàn / gộp bàn]
     NV --> UC6[Thu tiền hóa đơn]
-    NV --> UC7[Bật tắt còn hàng, nhập kho]
+    NV --> UC7[Bật tắt món, báo hết / sắp hết nguyên liệu]
 
     QT --> UC8[Quản lý thực đơn & danh mục]
+    QT --> UC8b[Quản lý & nhập kho nguyên liệu]
     QT --> UC9[Quản lý tài khoản Nhân viên]
     QT --> UC10[Giảm trừ trên hóa đơn]
     QT --> UC11[Quản lý mã giảm giá]
@@ -42,10 +43,11 @@ flowchart LR
 - Hủy đơn (có lý do khi đã qua bước pha chế)
 - Chuyển bàn, gộp bàn
 - Thu tiền, đóng phiên
-- Bật/tắt trạng thái còn hàng, nhập kho tay
+- Bật/tắt trạng thái món, **báo hết / báo sắp hết nguyên liệu** (có gợi ý nguyên liệu thay thế; không được thêm nguyên liệu hay nhập kho)
 
 **Quản trị** (có toàn bộ quyền của Nhân viên, cộng thêm)
 - Quản lý danh mục, sản phẩm, kích cỡ, topping
+- **Quản lý kho nguyên liệu tính riêng** (thêm nguyên liệu theo đơn vị `lít`/`ml`/`g`/`phần`..., nhập/chỉnh kho, cấu hình ngưỡng sắp hết và gợi ý nguyên liệu thay thế)
 - Tạo/khóa/đổi quyền tài khoản Nhân viên
 - Giảm trừ trực tiếp trên hóa đơn (kèm lý do)
 - Tạo/tắt mã giảm giá
@@ -63,7 +65,7 @@ flowchart LR
   3. Nhân viên gửi đơn.
   4. Hệ thống kiểm tra món còn bán, đủ kho, tự tính giá, trừ kho và tạo đơn ở trạng thái **Đang pha chế**.
 - **Ngoại lệ:**
-  - Món vừa hết hàng hoặc đã tắt bán → hệ thống chặn, Nhân viên báo khách chọn món khác.
+  - Món vừa hết hàng, đã tắt bán hoặc **hết nguyên liệu pha chế / topping** → hệ thống chặn và **hiển thị gợi ý nguyên liệu thay thế** để Nhân viên tư vấn khách chọn món/topping khác.
   - Phiên đang trong lúc thu tiền (bị khóa) → không nhận đơn mới.
   - Đã đủ 3 đơn đang Chờ xử lý cho phiên này → cảnh báo trước khi gửi thêm (tránh gửi dồn nhầm).
 - **Hậu điều kiện:** Đơn thuộc đúng phiên bàn và được tính vào hóa đơn của phiên đó.

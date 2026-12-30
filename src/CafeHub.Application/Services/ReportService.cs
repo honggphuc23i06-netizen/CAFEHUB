@@ -106,12 +106,31 @@ public class ReportService
     public async Task<IReadOnlyList<LowStockDto>> GetLowStockAsync(CancellationToken ct = default)
     {
         _current.RequireAdmin();
+        var ingredients = await _db.Ingredients.AsNoTracking()
+            .OrderBy(i => i.StockQuantity)
+            .ToListAsync(ct);
+
+        var lowIngredients = ingredients
+            .Where(i => i.Status != IngredientStockStatus.Available)
+            .Select(i => new LowStockDto(
+                i.Id,
+                i.Name,
+                i.StockQuantity,
+                i.LowStockThreshold,
+                i.Unit,
+                i.SuggestedAlternative,
+                i.Status.ToString()))
+            .ToList();
+
         var threshold = await _audit.GetIntAsync("Stock.LowThreshold", ct);
-        return await _db.Products.AsNoTracking()
+        var lowProducts = await _db.Products.AsNoTracking()
             .Where(p => p.TrackStock && p.Status != ProductStatus.Discontinued && (p.StockQuantity ?? 0) < threshold)
             .OrderBy(p => p.StockQuantity)
-            .Select(p => new LowStockDto(p.Id, p.Name, p.StockQuantity ?? 0, threshold))
+            .Select(p => new LowStockDto(p.Id, p.Name, p.StockQuantity ?? 0, threshold, "gói", null,
+                (p.StockQuantity ?? 0) <= 0 ? "OutOfStock" : "LowStock"))
             .ToListAsync(ct);
+
+        return lowIngredients.Concat(lowProducts).ToList();
     }
 
     private (DateOnly From, DateOnly To, DateTime StartUtc, DateTime EndUtc) ResolveRange(DateOnly? from, DateOnly? to)

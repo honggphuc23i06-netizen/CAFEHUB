@@ -14,6 +14,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductSize> ProductSizes => Set<ProductSize>();
     public DbSet<Topping> Toppings => Set<Topping>();
+    public DbSet<Ingredient> Ingredients => Set<Ingredient>();
+    public DbSet<ProductIngredient> ProductIngredients => Set<ProductIngredient>();
     public DbSet<CafeTable> CafeTables => Set<CafeTable>();
     public DbSet<TableSession> TableSessions => Set<TableSession>();
     public DbSet<Order> Orders => Set<Order>();

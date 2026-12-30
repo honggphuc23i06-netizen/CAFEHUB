@@ -118,7 +118,11 @@ export function OrderCounterPage() {
               <h3 style={{ marginTop: 0, marginBottom: 10 }}>{cat.name}</h3>
               <div className="grid grid-menu">
                 {cat.products.map((p) => {
-                  const disabled = p.status !== 'Active' || (p.trackStock && (p.stockQuantity ?? 0) <= 0);
+                  const outRecipe = p.ingredients?.find((r) => r.status === 'OutOfStock');
+                  const disabled =
+                    p.status !== 'Active' ||
+                    (p.trackStock && (p.stockQuantity ?? 0) <= 0) ||
+                    Boolean(outRecipe);
                   const minPrice = p.sizes[0]?.price ?? 0;
                   return (
                     <button
@@ -130,18 +134,27 @@ export function OrderCounterPage() {
                       style={{
                         textAlign: 'left',
                         cursor: disabled ? 'not-allowed' : 'pointer',
-                        opacity: disabled ? 0.5 : 1,
+                        opacity: disabled ? 0.55 : 1,
                         marginBottom: 0,
                       }}
                     >
                       <div className="space-between">
                         <strong>{p.name}</strong>
-                        {p.status === 'OutOfStock' && <span className="badge badge-cancelled">Tạm hết</span>}
+                        {(p.status === 'OutOfStock' || outRecipe) && (
+                          <span className="badge badge-cancelled">
+                            {outRecipe ? `Hết ${outRecipe.ingredientName}` : 'Tạm hết'}
+                          </span>
+                        )}
                       </div>
                       <div className="muted" style={{ marginTop: 4 }}>
                         Từ {formatVnd(minPrice)}
                         {p.trackStock && ` · Kho: ${p.stockQuantity ?? 0}`}
                       </div>
+                      {outRecipe?.suggestedAlternative && (
+                        <div className="muted" style={{ marginTop: 4, color: '#b45309' }}>
+                          Gợi ý thay thế: {outRecipe.suggestedAlternative}
+                        </div>
+                      )}
                     </button>
                   );
                 })}
@@ -231,11 +244,15 @@ export function OrderCounterPage() {
                 <div className="row">
                   {selected.toppings.map((t) => {
                     const checked = toppingIds.includes(t.id);
+                    const isOut = t.ingredientStatus === 'OutOfStock';
+                    const isLow = t.ingredientStatus === 'LowStock';
                     return (
                       <button
                         key={t.id}
                         type="button"
+                        disabled={isOut}
                         className={`btn btn-sm ${checked ? 'btn-primary' : ''}`}
+                        style={{ opacity: isOut ? 0.5 : 1, cursor: isOut ? 'not-allowed' : 'pointer' }}
                         onClick={() =>
                           setToppingIds((prev) =>
                             checked ? prev.filter((x) => x !== t.id) : prev.length < 5 ? [...prev, t.id] : prev
@@ -243,10 +260,20 @@ export function OrderCounterPage() {
                         }
                       >
                         {t.name} (+{formatVnd(t.price)})
+                        {isOut && ' — Hết'}
+                        {isLow && t.ingredientStock != null && ` · còn ${t.ingredientStock} ${t.ingredientUnit ?? ''}`}
                       </button>
                     );
                   })}
                 </div>
+                {selected.toppings
+                  .filter((t) => t.ingredientStatus === 'OutOfStock')
+                  .map((t) => (
+                    <div key={t.id} className="alert alert-warn" style={{ marginTop: 8, marginBottom: 0, padding: '6px 10px' }}>
+                      Nguyên liệu <b>{t.name}</b> đã hết (0 {t.ingredientUnit ?? 'phần'}).
+                      {t.suggestedAlternative && ` Gợi ý thay thế: ${t.suggestedAlternative}.`}
+                    </div>
+                  ))}
               </div>
             )}
 

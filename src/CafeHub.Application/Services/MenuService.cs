@@ -31,7 +31,8 @@ public class MenuService : IMenuService
         var products = await _db.Products.AsNoTracking()
             .Include(p => p.Category)
             .Include(p => p.Sizes.Where(s => s.IsActive))
-            .Include(p => p.AvailableToppings.Where(t => t.IsActive))
+            .Include(p => p.AvailableToppings.Where(t => t.IsActive)).ThenInclude(t => t.Ingredient)
+            .Include(p => p.RecipeItems).ThenInclude(r => r.Ingredient)
             .Where(p => p.Status != ProductStatus.Discontinued)
             .OrderBy(p => p.Name)
             .ToListAsync(ct);
@@ -85,16 +86,17 @@ public class MenuService : IMenuService
     // ── Topping ─────────────────────────────────────────────────────────────
     public async Task<IReadOnlyList<ToppingDto>> GetToppingsAsync(CancellationToken ct = default)
     {
-        return await _db.Toppings.AsNoTracking()
+        var list = await _db.Toppings.AsNoTracking()
+            .Include(t => t.Ingredient)
             .OrderBy(t => t.Name)
-            .Select(t => ToppingDto.From(t))
             .ToListAsync(ct);
+        return list.Select(ToppingDto.From).ToList();
     }
 
     public async Task<ToppingDto> CreateToppingAsync(ToppingRequest req, CancellationToken ct = default)
     {
         _current.RequireAdmin();
-        var t = new Topping(req.Name, req.Price);
+        var t = new Topping(req.Name, req.Price, req.IngredientId, req.IngredientQuantity);
         _db.Toppings.Add(t);
         await _db.SaveChangesAsync(ct);
         return ToppingDto.From(t);
@@ -103,11 +105,12 @@ public class MenuService : IMenuService
     public async Task<ToppingDto> UpdateToppingAsync(Guid id, ToppingRequest req, CancellationToken ct = default)
     {
         _current.RequireAdmin();
-        var t = await _db.Toppings.FirstOrDefaultAsync(x => x.Id == id, ct)
+        var t = await _db.Toppings.Include(x => x.Ingredient).FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw new NotFoundException("Topping", id);
-        var before = new { t.Name, t.Price, t.IsActive };
+        var before = new { t.Name, t.Price, t.IsActive, t.IngredientId };
         t.Update(req.Name, req.Price, req.IsActive);
-        _audit.Log("UpdateTopping", nameof(Topping), t.Id, before, new { t.Name, t.Price, t.IsActive });
+        t.LinkIngredient(req.IngredientId, req.IngredientQuantity);
+        _audit.Log("UpdateTopping", nameof(Topping), t.Id, before, new { t.Name, t.Price, t.IsActive, t.IngredientId });
         await _db.SaveChangesAsync(ct);
         return ToppingDto.From(t);
     }
@@ -119,7 +122,8 @@ public class MenuService : IMenuService
         var q = _db.Products.AsNoTracking()
             .Include(p => p.Category)
             .Include(p => p.Sizes)
-            .Include(p => p.AvailableToppings)
+            .Include(p => p.AvailableToppings).ThenInclude(t => t.Ingredient)
+            .Include(p => p.RecipeItems).ThenInclude(r => r.Ingredient)
             .AsQueryable();
 
         if (categoryId.HasValue) q = q.Where(p => p.CategoryId == categoryId);
@@ -137,7 +141,9 @@ public class MenuService : IMenuService
     public async Task<ProductDto> GetProductAsync(Guid id, CancellationToken ct = default)
     {
         var p = await _db.Products.AsNoTracking()
-                    .Include(x => x.Category).Include(x => x.Sizes).Include(x => x.AvailableToppings)
+                    .Include(x => x.Category).Include(x => x.Sizes)
+                    .Include(x => x.AvailableToppings).ThenInclude(t => t.Ingredient)
+                    .Include(x => x.RecipeItems).ThenInclude(r => r.Ingredient)
                     .FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw new NotFoundException("Sản phẩm", id);
         return ProductDto.From(p);
@@ -240,5 +246,81 @@ public class MenuService : IMenuService
             new { StockQuantity = before }, new { product.StockQuantity, req.Delta }, reason);
         await _db.SaveChangesAsync(ct);
         return await GetProductAsync(product.Id, ct);
+    }
+
+    // ── Kho nguyên liệu (tính riêng theo g, ml, lít, phần...) ───────────────
+    public async Task<IReadOnlyList<IngredientDto>> GetIngredientsAsync(CancellationToken ct = default)
+    {
+        var list = await _db.Ingredients.AsNoTracking()
+            .OrderBy(i => i.Name)
+            .ToListAsync(ct);
+        return list.Select(IngredientDto.From).ToList();
+    }
+
+    public async Task<IngredientDto> CreateIngredientAsync(CreateIngredientRequest req, CancellationToken ct = default)
+    {
+        _current.RequireAdmin();
+        var normalized = Guard.Required(req.Name, "Tên nguyên liệu", 100);
+        if (await _db.Ingredients.AnyAsync(i => i.Name.ToLower() == normalized.ToLower(), ct))
+            throw new BusinessRuleException(ErrorCodes.ValidationFailed, $"Nguyên liệu '{normalized}' đã tồn tại.");
+
+        var item = new Ingredient(normalized, req.Unit, req.InitialStock, req.LowStockThreshold, req.SuggestedAlternative);
+        _db.Ingredients.Add(item);
+        _audit.Log("CreateIngredient", nameof(Ingredient), item.Id, null,
+            new { item.Name, item.Unit, item.StockQuantity, item.LowStockThreshold, item.SuggestedAlternative });
+        await _db.SaveChangesAsync(ct);
+        return IngredientDto.From(item);
+    }
+
+    public async Task<IngredientDto> UpdateIngredientAsync(Guid id, UpdateIngredientRequest req, CancellationToken ct = default)
+    {
+        _current.RequireAdmin();
+        var item = await _db.Ingredients.FirstOrDefaultAsync(i => i.Id == id, ct)
+                   ?? throw new NotFoundException("Nguyên liệu", id);
+        var before = new { item.Name, item.Unit, item.LowStockThreshold, item.SuggestedAlternative };
+        item.Update(req.Name, req.Unit, req.LowStockThreshold, req.SuggestedAlternative);
+        _audit.Log("UpdateIngredient", nameof(Ingredient), item.Id, before,
+            new { item.Name, item.Unit, item.LowStockThreshold, item.SuggestedAlternative });
+        await _db.SaveChangesAsync(ct);
+        return IngredientDto.From(item);
+    }
+
+    public async Task<IngredientDto> AdjustIngredientStockAsync(Guid id, AdjustIngredientStockRequest req, CancellationToken ct = default)
+    {
+        _current.RequireAdmin();
+        var reason = Guard.Reason(req.Reason);
+        var item = await _db.Ingredients.FirstOrDefaultAsync(i => i.Id == id, ct)
+                   ?? throw new NotFoundException("Nguyên liệu", id);
+        var before = item.StockQuantity;
+        item.AdjustStock(req.Delta);
+        _audit.Log("AdjustIngredientStock", nameof(Ingredient), item.Id,
+            new { StockQuantity = before, item.Unit },
+            new { item.StockQuantity, req.Delta, item.Unit }, reason);
+        await _db.SaveChangesAsync(ct);
+        return IngredientDto.From(item);
+    }
+
+    public async Task<IngredientDto> ReportIngredientOutOfStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default)
+    {
+        var item = await _db.Ingredients.FirstOrDefaultAsync(i => i.Id == id, ct)
+                   ?? throw new NotFoundException("Nguyên liệu", id);
+        var before = item.StockQuantity;
+        item.ReportOutOfStock(req.Reason);
+        _audit.Log("ReportIngredientOut", nameof(Ingredient), item.Id,
+            new { StockQuantity = before, item.Unit },
+            new { StockQuantity = item.StockQuantity, Status = item.Status.ToString() }, item.ReportNote);
+        await _db.SaveChangesAsync(ct);
+        return IngredientDto.From(item);
+    }
+
+    public async Task<IngredientDto> ReportIngredientLowStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default)
+    {
+        var item = await _db.Ingredients.FirstOrDefaultAsync(i => i.Id == id, ct)
+                   ?? throw new NotFoundException("Nguyên liệu", id);
+        item.ReportLowStock(req.Reason);
+        _audit.Log("ReportIngredientLow", nameof(Ingredient), item.Id, null,
+            new { item.StockQuantity, item.Unit, Status = item.Status.ToString() }, item.ReportNote);
+        await _db.SaveChangesAsync(ct);
+        return IngredientDto.From(item);
     }
 }

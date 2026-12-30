@@ -57,7 +57,8 @@ public class OrderService
         var productIds = req.Items.Select(i => i.ProductId).Distinct().ToList();
         var products = await _db.Products
             .Include(p => p.Sizes)
-            .Include(p => p.AvailableToppings)
+            .Include(p => p.AvailableToppings).ThenInclude(t => t.Ingredient)
+            .Include(p => p.RecipeItems).ThenInclude(r => r.Ingredient)
             .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, ct);
 
@@ -72,9 +73,22 @@ public class OrderService
             orderItems.Add(item);
         }
 
-        // Trừ kho cho từng dòng (nếu cùng món xuất hiện nhiều dòng, kiểm tra cộng dồn).
+        // Trừ kho cho từng dòng: hàng đóng gói + nguyên liệu pha chế + nguyên liệu của topping.
         foreach (var item in orderItems)
-            products[item.ProductId].DeductStock(item.Quantity);
+        {
+            var product = products[item.ProductId];
+            product.DeductStock(item.Quantity);
+
+            foreach (var recipe in product.RecipeItems)
+                recipe.Ingredient?.Deduct(recipe.QuantityPerUnit * item.Quantity);
+
+            foreach (var chosen in item.Toppings)
+            {
+                var topping = product.AvailableToppings.FirstOrDefault(t => t.Id == chosen.ToppingId);
+                if (topping?.Ingredient is not null)
+                    topping.Ingredient.Deduct(topping.IngredientQuantity * item.Quantity);
+            }
+        }
 
         var maxPreparing = await _audit.GetIntAsync("Order.MaxPreparingPerSession", ct);
         var order = Order.Create(session.Id, key, req.Note, _current.UserId, _clock.UtcNow, orderItems);
@@ -151,13 +165,34 @@ public class OrderService
         var before = order.State;
         order.Cancel(req.Reason, _current.Role, _current.UserId, _clock.UtcNow);
 
-        // Cộng lại tồn kho cho hàng đóng gói (BR-18).
+        // Cộng lại tồn kho cho hàng đóng gói và nguyên liệu riêng (BR-18).
         var productIds = order.Items.Select(i => i.ProductId).Distinct().ToList();
-        var products = await _db.Products.Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var products = await _db.Products
+            .Include(p => p.RecipeItems).ThenInclude(r => r.Ingredient)
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        var toppingIds = order.Items.SelectMany(i => i.Toppings).Select(t => t.ToppingId).Distinct().ToList();
+        var toppings = toppingIds.Count > 0
+            ? await _db.Toppings.Include(t => t.Ingredient)
+                .Where(t => toppingIds.Contains(t.Id))
+                .ToDictionaryAsync(t => t.Id, ct)
+            : new Dictionary<Guid, Topping>();
+
         foreach (var item in order.Items)
         {
             if (products.TryGetValue(item.ProductId, out var p))
+            {
                 p.RestoreStock(item.Quantity);
+                foreach (var recipe in p.RecipeItems)
+                    recipe.Ingredient?.Restore(recipe.QuantityPerUnit * item.Quantity);
+            }
+
+            foreach (var chosen in item.Toppings)
+            {
+                if (toppings.TryGetValue(chosen.ToppingId, out var t) && t.Ingredient is not null)
+                    t.Ingredient.Restore(t.IngredientQuantity * item.Quantity);
+            }
         }
 
         _audit.Log("OrderCancel", nameof(Order), order.Id, new { State = before }, new { order.State }, order.CancelReason);
@@ -170,7 +205,7 @@ public class OrderService
         CancellationToken ct, bool includeItems = false)
     {
         IQueryable<Order> q = _db.Orders;
-        if (includeItems) q = q.Include(o => o.Items);
+        if (includeItems) q = q.Include(o => o.Items).ThenInclude(i => i.Toppings);
 
         var order = await q.FirstOrDefaultAsync(o => o.Id == orderId, ct)
                     ?? throw new NotFoundException("Đơn hàng", orderId);

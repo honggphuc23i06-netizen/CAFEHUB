@@ -68,6 +68,24 @@ public sealed class LoggingMenuServiceDecorator : IMenuService
     public Task<ProductDto> AdjustStockAsync(Guid id, StockAdjustmentRequest req, CancellationToken ct = default) =>
         TrackAsync(nameof(AdjustStockAsync), () => _inner.AdjustStockAsync(id, req, ct));
 
+    public Task<IReadOnlyList<IngredientDto>> GetIngredientsAsync(CancellationToken ct = default) =>
+        TrackAsync(nameof(GetIngredientsAsync), () => _inner.GetIngredientsAsync(ct));
+
+    public Task<IngredientDto> CreateIngredientAsync(CreateIngredientRequest req, CancellationToken ct = default) =>
+        TrackAsync(nameof(CreateIngredientAsync), () => _inner.CreateIngredientAsync(req, ct));
+
+    public Task<IngredientDto> UpdateIngredientAsync(Guid id, UpdateIngredientRequest req, CancellationToken ct = default) =>
+        TrackAsync(nameof(UpdateIngredientAsync), () => _inner.UpdateIngredientAsync(id, req, ct));
+
+    public Task<IngredientDto> AdjustIngredientStockAsync(Guid id, AdjustIngredientStockRequest req, CancellationToken ct = default) =>
+        TrackAsync(nameof(AdjustIngredientStockAsync), () => _inner.AdjustIngredientStockAsync(id, req, ct));
+
+    public Task<IngredientDto> ReportIngredientOutOfStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default) =>
+        TrackAsync(nameof(ReportIngredientOutOfStockAsync), () => _inner.ReportIngredientOutOfStockAsync(id, req, ct));
+
+    public Task<IngredientDto> ReportIngredientLowStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default) =>
+        TrackAsync(nameof(ReportIngredientLowStockAsync), () => _inner.ReportIngredientLowStockAsync(id, req, ct));
+
     private async Task<T> TrackAsync<T>(string operation, Func<Task<T>> action)
     {
         var sw = Stopwatch.StartNew();

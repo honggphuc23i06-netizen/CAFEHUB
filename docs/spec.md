@@ -117,9 +117,10 @@ flowchart LR
     NV --> UC5[Hủy đơn Đang pha chế]
     NV --> UC6[Chuyển bàn / gộp bàn]
     NV --> UC7[Thu tiền hóa đơn]
-    NV --> UC8[Bật tắt còn hàng, nhập kho]
+    NV --> UC8[Bật tắt món, báo hết / sắp hết nguyên liệu]
 
     QT --> UC9[Quản lý danh mục, món, kích cỡ, topping]
+    QT --> UC9b[Quản lý & nhập kho nguyên liệu riêng]
     QT --> UC10[Quản lý tài khoản]
     QT --> UC11[Quản lý bàn]
     QT --> UC12[Giảm trừ trên hóa đơn]
@@ -144,7 +145,8 @@ flowchart LR
 | Hủy đơn ở **Ready** | ❌ | ✅ |
 | Bắt đầu / hủy / xác nhận thu tiền, áp mã giảm giá | ✅ | ✅ |
 | **Giảm trừ** trên hóa đơn | ❌ | ✅ |
-| Bật/tắt trạng thái món (Active ↔ OutOfStock), nhập/chỉnh kho tay | ✅ | ✅ |
+| Bật/tắt trạng thái món (`Active` ↔ `OutOfStock`), **báo hết / báo sắp hết nguyên liệu** | ✅ | ✅ |
+| **Thêm / sửa nguyên liệu, nhập/chỉnh kho nguyên liệu** | ❌ | ✅ |
 | Thêm/sửa/ngừng bán món, danh mục, kích cỡ, topping | ❌ | ✅ |
 | Thêm/sửa/tạm khóa bàn | ❌ | ✅ |
 | Quản lý tài khoản (tạo, khóa, đổi quyền, đặt lại mật khẩu) | ❌ | ✅ |
@@ -197,20 +199,21 @@ Mỗi yêu cầu có mã `FR-<nhóm>-<số>`. Mỗi quy tắc nghiệp vụ có 
 | BR-14 | Sản phẩm/danh mục/kích cỡ/topping đã xuất hiện trong đơn không bị xóa cứng, chỉ chuyển `Discontinued` / ẩn. Danh mục còn sản phẩm không được xóa. |
 | BR-15 | Sửa giá sản phẩm/topping **không** ảnh hưởng các đơn đã tạo (nhờ snapshot, xem BR-24). |
 
-### 4.3 Tồn kho (STOCK) — P1
+### 4.3 Kho nguyên liệu & Tồn kho (STOCK) — P1
 
 | Mã | Yêu cầu |
 | --- | --- |
-| FR-STOCK-01 | Sản phẩm có `TrackStock = true` (hàng đóng gói) quản lý theo `StockQuantity`. |
-| FR-STOCK-02 | Sản phẩm pha chế (`TrackStock = false`) chỉ bật/tắt còn hàng qua trạng thái `Active` / `OutOfStock`. |
-| FR-STOCK-03 | Staff/Admin nhập kho / chỉnh kho tay: số lượng thay đổi (+/−) và **lý do bắt buộc**. |
+| FR-STOCK-01 | Thực đơn (`Product`) tính theo món; **Nguyên liệu (`Ingredient`) tính riêng** theo đơn vị đo (`lít`, `ml`, `g`, `phần`, `gói`...), có ngưỡng sắp hết (`LowStockThreshold`) và **gợi ý nguyên liệu thay thế** (`SuggestedAlternative`). |
+| FR-STOCK-02 | Món pha chế liên kết nguyên liệu qua `ProductIngredient` (định mức/món); Topping liên kết qua `IngredientId`. |
+| FR-STOCK-03 | **Chỉ Admin** được thêm/sửa nguyên liệu và nhập/chỉnh kho nguyên liệu (`POST /api/ingredients`, `POST /api/ingredients/{id}/stock-adjustments`, lý do bắt buộc). |
+| FR-STOCK-04 | **Nhân viên (Staff)** chỉ được xem tồn kho và **báo hết nguyên liệu** (`report-out`, đưa tồn về `0`) hoặc **báo sắp hết** (`report-low`) kèm lý do. |
 
 | Mã | Quy tắc |
 | --- | --- |
-| BR-16 | `StockQuantity` **không bao giờ âm**. Tạo đơn mà không đủ tồn → từ chối toàn bộ đơn. |
-| BR-17 | Trừ kho **ngay khi tạo đơn**, trong cùng transaction với việc tạo đơn. |
-| BR-18 | Đơn bị hủy → **tự cộng lại** kho các món đã trừ. |
-| BR-19 | Mọi thay đổi tồn (đơn, hủy, chỉnh tay) ghi nhật ký với giá trị trước/sau. |
+| BR-16 | `StockQuantity` **không bao giờ âm**. Tạo đơn mà thiếu/hết nguyên liệu (hoặc hết topping) → từ chối đơn và trả về **gợi ý nguyên liệu thay thế**. |
+| BR-17 | Trừ nguyên liệu **ngay khi tạo đơn**, trong cùng transaction với việc tạo đơn. |
+| BR-18 | Đơn bị hủy → **tự cộng hoàn lại** nguyên liệu (và hàng đóng gói nếu có) đã trừ. |
+| BR-19 | Mọi thay đổi tồn kho, báo hết, báo sắp hết đều ghi nhật ký `AuditLog` với giá trị trước/sau và lý do. |
 
 ### 4.4 Bàn và phiên bàn (TABLE) — P0 (chuyển/gộp: P1)
 

@@ -37,6 +37,25 @@ erDiagram
         uuid id PK
         string name
         decimal price
+        uuid ingredient_id FK "null nếu không gắn nguyên liệu"
+        decimal ingredient_quantity
+    }
+
+    INGREDIENTS {
+        uuid id PK
+        string name UK
+        string unit "lít | ml | g | phần | gói..."
+        decimal stock_quantity "không âm"
+        decimal low_stock_threshold
+        string suggested_alternative "gợi ý thay thế khi hết"
+        bool is_low_stock_reported
+        string report_note
+    }
+
+    PRODUCT_INGREDIENTS {
+        uuid product_id FK
+        uuid ingredient_id FK
+        decimal quantity_per_unit
     }
 
     PRODUCT_TOPPINGS {
@@ -137,6 +156,9 @@ erDiagram
     PRODUCTS ||--|{ PRODUCT_SIZES : "có"
     PRODUCTS }o--o{ PRODUCT_TOPPINGS : "cho phép qua"
     TOPPINGS }o--o{ PRODUCT_TOPPINGS : "được chọn qua"
+    PRODUCTS ||--o{ PRODUCT_INGREDIENTS : "định mức"
+    INGREDIENTS ||--o{ PRODUCT_INGREDIENTS : "dùng trong"
+    INGREDIENTS |o--o{ TOPPINGS : "gắn với"
 
     CAFE_TABLES ||--o{ TABLE_SESSIONS : "có các phiên"
     USERS ||--o{ TABLE_SESSIONS : "mở phiên"
@@ -162,6 +184,7 @@ erDiagram
 - Không có bảng `CUSTOMERS` — hệ thống không lưu bất kỳ thông tin nào về khách.
 - Bỏ cột `qr_code` (CAFE_TABLES) và `session_code` (TABLE_SESSIONS) so với bản có QR, vì khách không tự thao tác nên không cần định danh phiên qua mã.
 - `PRODUCT_TOPPINGS` là bảng trung gian n–n giữa `PRODUCTS` và `TOPPINGS`.
+- `INGREDIENTS` quản lý kho nguyên liệu tính riêng theo đơn vị (`lít`, `ml`, `g`, `phần`...), liên kết với món qua `PRODUCT_INGREDIENTS` và với topping qua `TOPPINGS.ingredient_id`. Khi tồn về `0` sẽ chặn đặt và hiện `suggested_alternative`.
 - `ORDER_ITEM_TOPPINGS` lưu **snapshot** tên/giá topping tại thời điểm đặt.
 - `TABLE_SESSIONS.merged_into_session_id` dùng khi gộp hai phiên: phiên bị gộp trỏ sang phiên còn hiệu lực, giữ lại lịch sử thay vì xóa.
 - `BILLS` quan hệ 1–0..1 với `TABLE_SESSIONS` (một phiên chỉ có tối đa một hóa đơn, tạo ra khi bắt đầu thu tiền).

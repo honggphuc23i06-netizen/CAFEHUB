@@ -250,6 +250,57 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Entities.Ingredient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsLowStockReported")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("LowStockThreshold")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ReportNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("StockQuantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("stock_quantity");
+
+                    b.Property<string>("SuggestedAlternative")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ingredients", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ingredients_stock_non_negative", "stock_quantity >= 0");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -457,6 +508,29 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Entities.ProductIngredient", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityPerUnit")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("quantity_per_unit");
+
+                    b.HasKey("ProductId", "IngredientId");
+
+                    b.HasIndex("IngredientId");
+
+                    b.ToTable("product_ingredients", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_ingredients_qty_pos", "quantity_per_unit > 0");
+                        });
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Entities.ProductSize", b =>
                 {
                     b.Property<Guid>("Id")
@@ -603,6 +677,13 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("IngredientQuantity")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -619,6 +700,8 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IngredientId");
 
                     b.ToTable("toppings", (string)null);
                 });
@@ -754,6 +837,23 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("CafeHub.Domain.Entities.ProductIngredient", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Entities.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CafeHub.Domain.Entities.Product", null)
+                        .WithMany("RecipeItems")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ingredient");
+                });
+
             modelBuilder.Entity("CafeHub.Domain.Entities.ProductSize", b =>
                 {
                     b.HasOne("CafeHub.Domain.Entities.Product", null)
@@ -783,6 +883,16 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Table");
+                });
+
+            modelBuilder.Entity("CafeHub.Domain.Entities.Topping", b =>
+                {
+                    b.HasOne("CafeHub.Domain.Entities.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Ingredient");
                 });
 
             modelBuilder.Entity("product_toppings", b =>
@@ -822,6 +932,8 @@ namespace CafeHub.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("CafeHub.Domain.Entities.Product", b =>
                 {
+                    b.Navigation("RecipeItems");
+
                     b.Navigation("Sizes");
                 });
 

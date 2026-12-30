@@ -212,4 +212,42 @@ public class DomainTests
         s1.AddOrder(o, 3);
         Assert.Throws<BusinessRuleException>(() => s1.CloseWithoutPayment(t2, StaffId, Now));
     }
+
+    // ── Ingredient rules (nguyên liệu tính riêng theo lít, g, phần...) ──────
+    [Fact]
+    public void Ingredient_DeductToZero_SuggestsAlternative_AndRestoreWorks()
+    {
+        var pearl = new Ingredient("Trân châu đen", "phần", 2m, 1m, "Thạch cà phê, Kem phô mai");
+        Assert.Equal(IngredientStockStatus.Available, pearl.Status);
+
+        pearl.Deduct(1m);
+        Assert.Equal(1m, pearl.StockQuantity);
+        Assert.Equal(IngredientStockStatus.LowStock, pearl.Status);
+
+        pearl.Deduct(1m);
+        Assert.Equal(0m, pearl.StockQuantity);
+        Assert.Equal(IngredientStockStatus.OutOfStock, pearl.Status);
+
+        var ex = Assert.Throws<BusinessRuleException>(() => pearl.Deduct(1m));
+        Assert.Equal(ErrorCodes.InsufficientStock, ex.Code);
+        Assert.Contains("Thạch cà phê, Kem phô mai", ex.Message);
+
+        pearl.Restore(2m);
+        Assert.Equal(2m, pearl.StockQuantity);
+        Assert.Equal(IngredientStockStatus.Available, pearl.Status);
+    }
+
+    [Fact]
+    public void Ingredient_ReportLowAndOut_UpdatesStatusCorrectly()
+    {
+        var milk = new Ingredient("Sữa tươi", "lít", 5m, 1m, "Sữa đặc");
+        Assert.Equal(IngredientStockStatus.Available, milk.Status);
+
+        milk.ReportLowStock("Chỉ còn nửa bình ở quầy");
+        Assert.Equal(IngredientStockStatus.LowStock, milk.Status);
+
+        milk.ReportOutOfStock("Hết sữa tươi");
+        Assert.Equal(0m, milk.StockQuantity);
+        Assert.Equal(IngredientStockStatus.OutOfStock, milk.Status);
+    }
 }

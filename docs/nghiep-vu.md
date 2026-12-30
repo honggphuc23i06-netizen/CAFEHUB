@@ -6,7 +6,7 @@ CafeHub phục vụ **một quán cà phê duy nhất**, chỉ phục vụ **t�
 
 Các con số (phí, hạn mức, thời gian) là giá trị đề xuất, Quản trị đổi được trong cấu hình hệ thống.
 
-**Ngoài phạm vi (không làm trong bản này):** đặt hàng online, giao hàng, đến lấy, tài khoản/đăng nhập của khách, QR/menu điện tử cho khách tự xem, điểm thưởng, đánh giá món, nhiều chi nhánh, đặt bàn trước, tách hóa đơn, kho nguyên liệu chi tiết, ca làm và lương.
+**Ngoài phạm vi (không làm trong bản này):** đặt hàng online, giao hàng, đến lấy, tài khoản/đăng nhập của khách, QR/menu điện tử cho khách tự xem, điểm thưởng, đánh giá món, nhiều chi nhánh, đặt bàn trước, tách hóa đơn, ca làm và lương.
 
 Tiền tính bằng VND, số nguyên. Giờ tính theo giờ Việt Nam.
 
@@ -47,7 +47,11 @@ Tiền tính bằng VND, số nguyên. Giờ tính theo giờ Việt Nam.
 - Đồ uống có thể chọn topping (Topping, có giá riêng), mức đường, mức đá (miễn phí, không ảnh hưởng giá).
 - Trạng thái sản phẩm: **Đang bán**, **Tạm hết**, **Ngừng bán**. Chỉ món Đang bán mới nhập được vào đơn — hệ thống chặn Nhân viên chọn nhầm món đã tắt bán.
 - Mỗi dòng đơn (OrderItem) lưu lại bản chụp tên, kích cỡ, topping, giá tại thời điểm đặt — sửa sản phẩm sau đó không làm đổi các đơn cũ.
-- Tồn kho bản đơn giản: với hàng đóng gói (hạt, bột cà phê) quản lý theo số lượng, không bao giờ âm; với đồ pha chế chỉ bật/tắt "còn hàng". Trừ kho ngay khi đơn được tạo. Đơn bị hủy thì tự cộng lại kho. Nhập/chỉnh kho bằng tay phải ghi lý do.
+- **Thực đơn tính theo món, nguyên liệu tính riêng:**
+  - Thực đơn (`Product`) quản lý các món bán cho khách (tính theo món, kích cỡ, giá bán, trạng thái Đang bán/Tạm hết/Ngừng bán).
+  - **Kho nguyên liệu (`Ingredient`) tính riêng** theo đơn vị đo đa dạng (`lít`, `ml`, `g`, `phần`, `gói`...) như Sữa tươi (`lít`), Hồng trà (`g`), Cà phê bột (`g`), Trân châu đen (`phần`), kèm ngưỡng cảnh báo sắp hết và **gợi ý nguyên liệu thay thế** khi hết (VD: hết Trân châu đen → gợi ý Thạch cà phê, Kem phô mai).
+  - Món nối với nguyên liệu qua định mức (`ProductIngredient`), Topping gắn với nguyên liệu riêng (`Topping.IngredientId`). Khi tạo đơn hệ thống tự trừ nguyên liệu; nếu hết (về `0`) thì chặn và hiển thị gợi ý thay thế; đơn bị hủy thì tự hoàn lại nguyên liệu.
+  - **Phân quyền nguyên liệu:** chỉ **Quản trị (Admin)** được thêm nguyên liệu mới, sửa gợi ý thay thế và nhập/chỉnh kho; **Nhân viên (Staff)** chỉ được xem và **báo hết / báo sắp hết nguyên liệu** (có lý do, ghi nhật ký).
 
 ## 6. Trạng thái đơn (Order)
 
@@ -84,7 +88,7 @@ Tiền tính bằng VND, số nguyên. Giờ tính theo giờ Việt Nam.
 
 - Doanh thu = tiền hàng sau giảm giá của các hóa đơn đã thu đủ trong ngày/khoảng thời gian.
 - Món bán chạy: tổng số lượng từng sản phẩm theo đơn Hoàn tất.
-- Tỷ lệ hủy đơn, tồn kho thấp (hàng đóng gói dưới ngưỡng cấu hình).
+- Tỷ lệ hủy đơn, danh sách **nguyên liệu hết / sắp hết** (kèm đơn vị tính và gợi ý nguyên liệu thay thế).
 
 ## 10. Cấu hình
 

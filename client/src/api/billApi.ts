@@ -75,6 +75,9 @@ export interface LowStockDto {
   productName: string;
   stockQuantity: number;
   threshold: number;
+  unit?: string;
+  suggestedAlternative?: string | null;
+  status?: string;
 }
 
 export interface SettingDto {

@@ -51,6 +51,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         b.HasMany(x => x.AvailableToppings).WithMany(t => t.Products)
             .UsingEntity("product_toppings");
+
+        b.HasMany(x => x.RecipeItems).WithOne()
+            .HasForeignKey(r => r.ProductId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -73,7 +76,44 @@ public class ToppingConfiguration : IEntityTypeConfiguration<Topping>
         b.ToTable("toppings");
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.IngredientQuantity).HasPrecision(10, 3);
         b.Property(x => x.Version).IsConcurrencyToken();
+
+        b.HasOne(x => x.Ingredient).WithMany()
+            .HasForeignKey(x => x.IngredientId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public class IngredientConfiguration : IEntityTypeConfiguration<Ingredient>
+{
+    public void Configure(EntityTypeBuilder<Ingredient> b)
+    {
+        b.ToTable("ingredients", t =>
+            t.HasCheckConstraint("ck_ingredients_stock_non_negative", "stock_quantity >= 0"));
+        b.HasKey(x => x.Id);
+        b.Ignore(x => x.Status);
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.HasIndex(x => x.Name).IsUnique();
+        b.Property(x => x.Unit).HasMaxLength(30).IsRequired();
+        b.Property(x => x.StockQuantity).HasColumnName("stock_quantity").HasPrecision(12, 3);
+        b.Property(x => x.LowStockThreshold).HasPrecision(12, 3);
+        b.Property(x => x.SuggestedAlternative).HasMaxLength(200);
+        b.Property(x => x.ReportNote).HasMaxLength(200);
+        b.Property(x => x.Version).IsConcurrencyToken();
+    }
+}
+
+public class ProductIngredientConfiguration : IEntityTypeConfiguration<ProductIngredient>
+{
+    public void Configure(EntityTypeBuilder<ProductIngredient> b)
+    {
+        b.ToTable("product_ingredients", t =>
+            t.HasCheckConstraint("ck_product_ingredients_qty_pos", "quantity_per_unit > 0"));
+        b.HasKey(x => new { x.ProductId, x.IngredientId });
+        b.Property(x => x.QuantityPerUnit).HasColumnName("quantity_per_unit").HasPrecision(10, 3);
+
+        b.HasOne(x => x.Ingredient).WithMany()
+            .HasForeignKey(x => x.IngredientId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

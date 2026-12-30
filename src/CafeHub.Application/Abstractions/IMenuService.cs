@@ -22,4 +22,12 @@ public interface IMenuService
     Task<ProductDto> UpdateProductAsync(Guid id, ProductRequest req, CancellationToken ct = default);
     Task<ProductDto> ChangeStatusAsync(Guid id, ChangeProductStatusRequest req, CancellationToken ct = default);
     Task<ProductDto> AdjustStockAsync(Guid id, StockAdjustmentRequest req, CancellationToken ct = default);
+
+    // ── Kho nguyên liệu (tính riêng, chỉ Admin thêm/nhập kho; Nhân viên chỉ báo hết/sắp hết) ──
+    Task<IReadOnlyList<IngredientDto>> GetIngredientsAsync(CancellationToken ct = default);
+    Task<IngredientDto> CreateIngredientAsync(CreateIngredientRequest req, CancellationToken ct = default);
+    Task<IngredientDto> UpdateIngredientAsync(Guid id, UpdateIngredientRequest req, CancellationToken ct = default);
+    Task<IngredientDto> AdjustIngredientStockAsync(Guid id, AdjustIngredientStockRequest req, CancellationToken ct = default);
+    Task<IngredientDto> ReportIngredientOutOfStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default);
+    Task<IngredientDto> ReportIngredientLowStockAsync(Guid id, ReportIngredientRequest req, CancellationToken ct = default);
 }

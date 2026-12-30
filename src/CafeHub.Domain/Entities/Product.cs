@@ -19,6 +19,7 @@ public class Product : Entity
 
     public List<ProductSize> Sizes { get; private set; } = new();
     public List<Topping> AvailableToppings { get; private set; } = new();
+    public List<ProductIngredient> RecipeItems { get; private set; } = new();
 
     private Product() { }
 
@@ -52,6 +53,11 @@ public class Product : Entity
     {
         AvailableToppings.Clear();
         AvailableToppings.AddRange(toppings.DistinctBy(t => t.Id));
+    }
+
+    public void AddIngredient(Guid ingredientId, decimal quantityPerUnit)
+    {
+        RecipeItems.Add(new ProductIngredient(Id, ingredientId, quantityPerUnit));
     }
 
     /// <summary>Mỗi sản phẩm phải có ít nhất một kích cỡ đang bán (BR-10).</summary>

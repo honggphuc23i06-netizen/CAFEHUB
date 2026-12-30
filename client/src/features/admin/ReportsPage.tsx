@@ -103,20 +103,28 @@ export function ReportsPage() {
         </div>
 
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Tồn kho thấp</h3>
+          <h3 style={{ marginTop: 0 }}>Nguyên liệu hết / sắp hết</h3>
           {lowStock.length === 0 ? (
-            <div className="muted">Không có sản phẩm đóng gói dưới ngưỡng.</div>
+            <div className="muted">Tất cả nguyên liệu đều đang còn đủ.</div>
           ) : (
             <table>
               <thead>
-                <tr><th>Sản phẩm</th><th className="num">Hiện có</th><th className="num">Ngưỡng</th></tr>
+                <tr><th>Nguyên liệu</th><th className="num">Hiện còn</th><th className="num">Ngưỡng</th><th>Gợi ý thay thế</th></tr>
               </thead>
               <tbody>
                 {lowStock.map((s) => (
                   <tr key={s.productId}>
-                    <td>{s.productName}</td>
-                    <td className="num" style={{ color: 'var(--danger)', fontWeight: 700 }}>{s.stockQuantity}</td>
-                    <td className="num">{s.threshold}</td>
+                    <td>
+                      <strong>{s.productName}</strong>{' '}
+                      <span className={`badge ${s.status === 'OutOfStock' ? 'badge-cancelled' : 'badge-preparing'}`}>
+                        {s.status === 'OutOfStock' ? 'Hết' : 'Sắp hết'}
+                      </span>
+                    </td>
+                    <td className="num" style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                      {s.stockQuantity} {s.unit ?? ''}
+                    </td>
+                    <td className="num">{s.threshold} {s.unit ?? ''}</td>
+                    <td className="muted">{s.suggestedAlternative ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

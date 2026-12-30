@@ -87,6 +87,37 @@ classDiagram
         +Guid Id
         +string Name
         +decimal Price
+        +Guid? IngredientId
+        +decimal IngredientQuantity
+        +LinkIngredient(Guid?, decimal)
+    }
+
+    class Ingredient {
+        +Guid Id
+        +string Name
+        +string Unit
+        +decimal StockQuantity
+        +decimal LowStockThreshold
+        +string? SuggestedAlternative
+        +IngredientStockStatus Status
+        +AdjustStock(decimal)
+        +Deduct(decimal)
+        +Restore(decimal)
+        +ReportOutOfStock(string)
+        +ReportLowStock(string)
+    }
+
+    class IngredientStockStatus {
+        <<enumeration>>
+        Available
+        LowStock
+        OutOfStock
+    }
+
+    class ProductIngredient {
+        +Guid ProductId
+        +Guid IngredientId
+        +decimal QuantityPerUnit
     }
 
     class Order {
@@ -180,6 +211,9 @@ classDiagram
     OrderItem "0..*" --> "0..*" Topping : chọn
     Product "1" --> "1..*" ProductSize : có
     Product "0..*" --> "1" Category : thuộc
+    Product "1" --> "0..*" ProductIngredient : định mức
+    ProductIngredient "0..*" --> "1" Ingredient : tiêu hao
+    Topping "0..*" --> "0..1" Ingredient : gắn nguyên liệu
     Bill "1" --> "0..1" Payment : được thu
     Bill "0..*" --> "0..1" Coupon : áp dụng
     BillCalculator ..> Bill : tạo ra
@@ -193,4 +227,5 @@ classDiagram
 - `BillCalculator` là domain service thuần (không phụ thuộc hạ tầng), nhận `TableSession` và trả về `Bill` đã tính.
 - `OrderItem` lưu **snapshot** giá/tên tại thời điểm đặt, không tham chiếu trực tiếp giá hiện tại của `Product`.
 - `Order` áp dụng mẫu **State**: các hàm `Cancel()/MarkReady()/Complete()` tự kiểm tra `OrderState` hiện tại trước khi chuyển.
+- **Tách riêng Thực đơn (`Product`) và Kho nguyên liệu (`Ingredient`):** Thực đơn tính theo món bán ra, còn `Ingredient` tính riêng theo đơn vị đo (`lít`, `ml`, `g`, `phần`...). Món nối với nguyên liệu qua `ProductIngredient`, còn `Topping` gắn trực tiếp `IngredientId`. Hết nguyên liệu tự chặn đơn và trả về `SuggestedAlternative`.
 - `Coupon` là phần mở rộng tùy chọn (mục 8 trong `nghiep-vu.md`) — có thể bỏ nếu nhóm quyết định không làm mã giảm giá.

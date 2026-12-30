@@ -1,6 +1,7 @@
 import { api } from './http';
 
 export type ProductStatus = 'Active' | 'OutOfStock' | 'Discontinued';
+export type IngredientStockStatus = 'Available' | 'LowStock' | 'OutOfStock';
 
 export interface CategoryDto {
   id: string;
@@ -15,6 +16,34 @@ export interface ToppingDto {
   name: string;
   price: number;
   isActive: boolean;
+  ingredientId?: string | null;
+  ingredientStatus?: IngredientStockStatus | null;
+  ingredientStock?: number | null;
+  ingredientUnit?: string | null;
+  suggestedAlternative?: string | null;
+}
+
+export interface IngredientDto {
+  id: string;
+  name: string;
+  unit: string;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  status: IngredientStockStatus;
+  suggestedAlternative: string | null;
+  isLowStockReported: boolean;
+  reportNote: string | null;
+  version: string;
+}
+
+export interface ProductIngredientDto {
+  ingredientId: string;
+  ingredientName: string;
+  unit: string;
+  quantityPerUnit: number;
+  currentStock: number;
+  status: IngredientStockStatus;
+  suggestedAlternative: string | null;
 }
 
 export interface ProductSizeDto {
@@ -35,6 +64,7 @@ export interface ProductDto {
   stockQuantity: number | null;
   sizes: ProductSizeDto[];
   toppings: ToppingDto[];
+  ingredients?: ProductIngredientDto[];
   version: string;
 }
 
@@ -70,4 +100,33 @@ export const menuApi = {
   getToppings: () => api<ToppingDto[]>('/api/toppings'),
   createTopping: (name: string, price: number) =>
     api<ToppingDto>('/api/toppings', { method: 'POST', body: JSON.stringify({ name, price, isActive: true }) }),
+
+  // ── Kho nguyên liệu riêng ───────────────────────────────────────────────
+  getIngredients: () => api<IngredientDto[]>('/api/ingredients'),
+  createIngredient: (payload: {
+    name: string;
+    unit: string;
+    initialStock: number;
+    lowStockThreshold: number;
+    suggestedAlternative: string | null;
+  }) => api<IngredientDto>('/api/ingredients', { method: 'POST', body: JSON.stringify(payload) }),
+  updateIngredient: (
+    id: string,
+    payload: { name: string; unit: string; lowStockThreshold: number; suggestedAlternative: string | null }
+  ) => api<IngredientDto>(`/api/ingredients/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  adjustIngredientStock: (id: string, delta: number, reason: string) =>
+    api<IngredientDto>(`/api/ingredients/${id}/stock-adjustments`, {
+      method: 'POST',
+      body: JSON.stringify({ delta, reason }),
+    }),
+  reportIngredientOut: (id: string, reason: string) =>
+    api<IngredientDto>(`/api/ingredients/${id}/report-out`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  reportIngredientLow: (id: string, reason: string) =>
+    api<IngredientDto>(`/api/ingredients/${id}/report-low`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
 };

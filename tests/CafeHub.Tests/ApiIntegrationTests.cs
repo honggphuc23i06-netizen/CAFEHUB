@@ -153,4 +153,81 @@ public class ApiIntegrationTests : IClassFixture<CafeHubApiFactory>
         Assert.Equal(BillStatus.Paid, paid!.Bill.Status);
         Assert.Equal(10000, paid.Change);
     }
+
+    [Fact]
+    public async Task IngredientPermissions_AndOutOfStockAlternativeFlow_WorksEndToEnd()
+    {
+        // 1. Login Staff
+        var staffLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("nv01", "Staff@123"));
+        var staffLogin = await staffLoginRes.Content.ReadFromJsonAsync<LoginResponse>(JsonOpts);
+        Assert.NotNull(staffLogin);
+
+        using var staffClient = new HttpClient { BaseAddress = _client.BaseAddress };
+        // Dùng _client với header Staff
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffLogin!.AccessToken);
+
+        // Staff xem danh sách nguyên liệu → OK
+        var ingredients = await _client.GetFromJsonAsync<List<IngredientDto>>("/api/ingredients", JsonOpts);
+        Assert.NotNull(ingredients);
+        var pearl = ingredients!.First(i => i.Name == "Trân châu đen");
+
+        // Staff cố tình thêm nguyên liệu mới → 403 Forbidden (chỉ Admin được thêm)
+        var staffCreateRes = await _client.PostAsJsonAsync("/api/ingredients",
+            new CreateIngredientRequest("Sữa yến mạch", "lít", 2m, 0.5m, "Sữa tươi"));
+        Assert.Equal(HttpStatusCode.Forbidden, staffCreateRes.StatusCode);
+
+        // Staff cố tình nhập kho nguyên liệu → 403 Forbidden (chỉ Admin được nhập kho)
+        var staffAdjRes = await _client.PostAsJsonAsync($"/api/ingredients/{pearl.Id}/stock-adjustments",
+            new AdjustIngredientStockRequest(5m, "Nhập thêm"));
+        Assert.Equal(HttpStatusCode.Forbidden, staffAdjRes.StatusCode);
+
+        // Staff báo HẾT nguyên liệu Trân châu đen → 200 OK, tồn về 0
+        var reportOutRes = await _client.PostAsJsonAsync($"/api/ingredients/{pearl.Id}/report-out",
+            new ReportIngredientRequest("Hết trân châu tại quầy"));
+        Assert.Equal(HttpStatusCode.OK, reportOutRes.StatusCode);
+        var reportedPearl = await reportOutRes.Content.ReadFromJsonAsync<IngredientDto>(JsonOpts);
+        Assert.NotNull(reportedPearl);
+        Assert.Equal(0m, reportedPearl!.StockQuantity);
+        Assert.Equal(IngredientStockStatus.OutOfStock, reportedPearl.Status);
+
+        // Gọi Trà sữa + Trân châu đen khi đã hết → bị chặn 409 kèm gợi ý nguyên liệu thay thế
+        var tables = await _client.GetFromJsonAsync<List<TableDto>>("/api/tables", JsonOpts);
+        var freeTable = tables!.First(t => t.Status == TableStatus.Empty);
+        var openRes = await _client.PostAsync($"/api/tables/{freeTable.Id}/sessions", null);
+        var opened = await openRes.Content.ReadFromJsonAsync<OpenSessionResponse>(JsonOpts);
+
+        var menu = await _client.GetFromJsonAsync<List<MenuCategoryDto>>("/api/menu", JsonOpts);
+        var milkTea = menu!.SelectMany(c => c.Products).First(p => p.Name.Contains("Trà sữa"));
+        var pearlTopping = milkTea.Toppings.First(t => t.Name == "Trân châu đen");
+        Assert.Equal(IngredientStockStatus.OutOfStock, pearlTopping.IngredientStatus);
+
+        using var orderReq = new HttpRequestMessage(HttpMethod.Post, $"/api/sessions/{opened!.SessionId}/orders")
+        {
+            Content = JsonContent.Create(new CreateOrderRequest(null,
+                [new CreateOrderItemRequest(milkTea.Id, milkTea.Sizes[0].Id, 1, [pearlTopping.Id], 100, IceLevel.Normal)]))
+        };
+        orderReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var orderRes = await _client.SendAsync(orderReq);
+        Assert.Equal(HttpStatusCode.Conflict, orderRes.StatusCode);
+        using var errDoc = JsonDocument.Parse(await orderRes.Content.ReadAsStringAsync());
+        var detail = errDoc.RootElement.GetProperty("detail").GetString();
+        Assert.NotNull(detail);
+        Assert.Contains("Thạch cà phê", detail);
+
+        // 2. Admin thêm nguyên liệu mới & nhập lại Trân châu đen → OK
+        var adminLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("admin", "Admin@123"));
+        var adminLogin = await adminLoginRes.Content.ReadFromJsonAsync<LoginResponse>(JsonOpts);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin!.AccessToken);
+
+        var adminCreateRes = await _client.PostAsJsonAsync("/api/ingredients",
+            new CreateIngredientRequest("Sữa yến mạch", "lít", 2.5m, 0.5m, "Sữa tươi"));
+        Assert.Equal(HttpStatusCode.Created, adminCreateRes.StatusCode);
+
+        var adminRestockRes = await _client.PostAsJsonAsync($"/api/ingredients/{pearl.Id}/stock-adjustments",
+            new AdjustIngredientStockRequest(10m, "Nhập thêm trân châu mới"));
+        Assert.Equal(HttpStatusCode.OK, adminRestockRes.StatusCode);
+        var restocked = await adminRestockRes.Content.ReadFromJsonAsync<IngredientDto>(JsonOpts);
+        Assert.Equal(10m, restocked!.StockQuantity);
+        Assert.Equal(IngredientStockStatus.Available, restocked.Status);
+    }
 }

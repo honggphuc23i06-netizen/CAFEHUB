@@ -14,6 +14,8 @@ public interface IAppDbContext
     DbSet<Product> Products { get; }
     DbSet<ProductSize> ProductSizes { get; }
     DbSet<Topping> Toppings { get; }
+    DbSet<Ingredient> Ingredients { get; }
+    DbSet<ProductIngredient> ProductIngredients { get; }
     DbSet<CafeTable> CafeTables { get; }
     DbSet<TableSession> TableSessions { get; }
     DbSet<Order> Orders { get; }
