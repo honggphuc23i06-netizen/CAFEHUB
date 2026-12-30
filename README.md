@@ -19,9 +19,9 @@ Hệ thống quản lý gọi món tại bàn cho quán cà phê (bản thu hẹ
 dotnet run --project src/CafeHub.Api --urls http://localhost:5000
 ```
 
-- Swagger: `http://localhost:5000/swagger`
-- Health check: `http://localhost:5000/health`
-- Các bảng PostgreSQL và dữ liệu mẫu được tự tạo ở lần chạy đầu tiên.
+- **Swagger:** `http://localhost:5000/swagger` (gọi `POST /api/auth/login` lấy `accessToken`, sau đó bấm nút **Authorize** để dán token và test trực tiếp mọi API)
+- **Health check:** `http://localhost:5000/health`
+- Các bảng PostgreSQL và dữ liệu mẫu (gồm thực đơn theo món và kho nguyên liệu riêng theo `lít`, `ml`, `g`, `phần`...) được tự tạo ở lần chạy đầu tiên.
 
 ### 2. Chạy Frontend React (cổng `5173`)
 
