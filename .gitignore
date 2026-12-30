@@ -21,7 +21,6 @@ client/dist/
 TestResults/
 ~$*
 
-# Local docs / submission artifacts (kept local only)
-docs/
+# Local submission artifacts (kept local only)
 MinhChung/
 link-github.txt
