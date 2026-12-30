@@ -20,3 +20,8 @@ client/dist/
 # Test results & Office temp files
 TestResults/
 ~$*
+
+# Local docs / submission artifacts (kept local only)
+docs/
+MinhChung/
+link-github.txt

@@ -56,7 +56,3 @@ docker compose up --build
 ```powershell
 dotnet test
 ```
-
-## Tài liệu
-
-Xem trong thư mục `docs/`: `spec.md`, `nghiep-vu.md`, `use-case.md`, `class-diagram.md`, `erd.md`, `lo-trinh.md`.
